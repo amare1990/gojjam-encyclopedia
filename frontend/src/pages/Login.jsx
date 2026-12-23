@@ -1,7 +1,8 @@
 import { useState } from "react";
 
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { loginUser } from "../features/authSlice";
 
@@ -13,6 +14,7 @@ export default function Login() {
 
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const location = useLocation();
 
     const { loading, error } = useSelector(
         (state) => state.auth
@@ -34,13 +36,25 @@ export default function Login() {
 
 
     return (
+
         <div style={styles.container}>
 
-            <form onSubmit={handleSubmit} style={styles.form}>
+            <form
+                onSubmit={handleSubmit}
+                style={styles.form}
+            >
 
-                <h2>Gojjam Encyclopedia</h2>
+                <h2>Encyclopedia of Gojjam</h2>
 
                 <p>Sign in to your account</p>
+
+
+                {location.state?.message && (
+                    <p style={styles.success}>
+                        {location.state.message}
+                    </p>
+                )}
+
 
                 <input
                     type="email"
@@ -50,6 +64,7 @@ export default function Login() {
                     required
                 />
 
+
                 <input
                     type="password"
                     placeholder="Password"
@@ -58,13 +73,28 @@ export default function Login() {
                     required
                 />
 
+
                 {error && (
-                    <p style={{ color: "red" }}>{error}</p>
+                    <p style={styles.error}>
+                        {error}
+                    </p>
                 )}
 
-                <button type="submit" disabled={loading}>
+
+                <button
+                    type="submit"
+                    disabled={loading}
+                >
                     {loading ? "Signing in..." : "Login"}
                 </button>
+
+
+                <p>
+                    Don't have an account?{" "}
+                    <Link to="/register">
+                        Register here
+                    </Link>
+                </p>
 
             </form>
 
@@ -74,6 +104,7 @@ export default function Login() {
 
 
 const styles = {
+
     container: {
         minHeight: "100vh",
         display: "flex",
@@ -91,5 +122,15 @@ const styles = {
         background: "white",
         borderRadius: "10px",
         boxShadow: "0 2px 10px #ccc"
+    },
+
+    error: {
+        color: "red",
+        fontSize: "14px"
+    },
+
+    success: {
+        color: "green",
+        fontSize: "14px"
     }
 };

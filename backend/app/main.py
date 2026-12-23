@@ -1,13 +1,32 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.database import client, create_indexes
+from app.routers.auth import router as auth_router
+from app.routers.dashboard import router as dashboard_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Verify MongoDB connectivity and initialize indexes.
+    client.admin.command("ping")
+    create_indexes()
+
+    yield
+
+    client.close()
+
 
 app = FastAPI(
     title="Encyclopedia of Gojjam API",
     description="Backend API for the Encyclopedia of Gojjam",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
-# Frontend development server
+
 origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -22,12 +41,13 @@ app.add_middleware(
 )
 
 
+app.include_router(auth_router)
+app.include_router(dashboard_router)
+
+
 @app.get("/")
 async def root():
-    return {
-        "message": "Welcome to the Encyclopedia of Gojjam API",
-        "status": "running",
-    }
+    return {"message": "Welcome to the Encyclopedia of Gojjam API", "status": "running"}
 
 
 @app.get("/health")

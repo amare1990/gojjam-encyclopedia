@@ -1,5 +1,5 @@
-from pymongo import MongoClient
 from gridfs import GridFS
+from pymongo import MongoClient
 
 from app.config import settings
 
