@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.python-version
+.pytest_cache/
+.ruff_cache/
+
+# uv virtual environment
+**/.venv/
+
+# Environment variables and secrets
+**/.env
+.env
+
+# Node.js
+**/node_modules/
+**/dist/
+**/coverage/
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
