@@ -1,12 +1,22 @@
-from typing import Optional, List
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserRegister(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    affiliation: str | None = Field(default=None, max_length=200)
+
+
+class UserResponse(BaseModel):
+    id: str
     full_name: str
     email: EmailStr
-    password: str
-    affiliation: Optional[str] = None
+    affiliation: str | None = None
+    role: str
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LoginRequest(BaseModel):
@@ -14,16 +24,22 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
+
 class KeywordCreate(BaseModel):
     word: str
     definition: str
-    category: Optional[str] = None
-    pronunciation: Optional[str] = None
+    category: str | None = None
+    pronunciation: str | None = None
 
 
 class KeywordDecision(BaseModel):
     decision: str
-    comment: Optional[str] = None
+    comment: str | None = None
 
 
 class ManuscriptCreate(BaseModel):
@@ -45,21 +61,21 @@ class EditorialAssignment(BaseModel):
 
 class EditorialDecision(BaseModel):
     decision: str
-    comments: Optional[str] = None
+    comments: str | None = None
 
 
 class VolumeCreate(BaseModel):
     title: str
-    description: Optional[str] = None
-    manuscript_ids: List[str] = Field(default_factory=list)
+    description: str | None = None
+    manuscript_ids: list[str] = Field(default_factory=list)
 
 
 class BoardDecision(BaseModel):
     decision: str
-    comments: Optional[str] = None
+    comments: str | None = None
 
 
 class AnnouncementCreate(BaseModel):
     title: str
     message: str
-    target_role: Optional[str] = None
+    target_role: str | None = None
