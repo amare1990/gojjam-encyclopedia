@@ -1,7 +1,7 @@
 from pymongo.errors import DuplicateKeyError
 
 from app.database import users
-from app.security import hash_password
+from app.security import hash_password, verify_password
 
 
 def create_user(user_data: dict) -> dict:
@@ -16,7 +16,7 @@ def create_user(user_data: dict) -> dict:
         "password_hash": hash_password(user_data["password"]),
         "affiliation": user_data.get("affiliation"),
         "role": "collector",
-        "is_active": True,
+        "is_active": True
     }
 
     try:
@@ -29,6 +29,25 @@ def create_user(user_data: dict) -> dict:
     return user_document
 
 
+def authenticate_user(email: str, password: str):
+    email = email.lower().strip()
+
+    user = users.find_one({"email": email})
+
+    if not user or not user.get("is_active", False):
+        return None
+
+    password_hash = user.get("password_hash")
+
+    if not password_hash:
+        return None
+
+    if not verify_password(password, password_hash):
+        return None
+
+    return user
+
+
 def public_user(user: dict) -> dict:
     return {
         "id": str(user["_id"]),
@@ -36,5 +55,5 @@ def public_user(user: dict) -> dict:
         "email": user["email"],
         "affiliation": user.get("affiliation"),
         "role": user["role"],
-        "is_active": user["is_active"],
+        "is_active": user["is_active"]
     }
