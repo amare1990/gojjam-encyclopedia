@@ -2,6 +2,30 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import api from "../api";
 
 
+// USER REGISTRATION
+
+export const registerUser = createAsyncThunk(
+    "auth/register",
+    async (userData, thunkAPI) => {
+        try {
+            const response = await api.post(
+                "/auth/register",
+                userData
+            );
+
+            return response.data;
+
+        } catch (error) {
+            return thunkAPI.rejectWithValue(
+                error.response?.data?.detail || "Registration failed"
+            );
+        }
+    }
+);
+
+
+// USER LOGIN
+
 export const loginUser = createAsyncThunk(
     "auth/login",
     async (credentials, thunkAPI) => {
@@ -27,6 +51,8 @@ export const loginUser = createAsyncThunk(
 );
 
 
+// AUTHENTICATION SLICE
+
 const authSlice = createSlice({
     name: "auth",
 
@@ -41,12 +67,39 @@ const authSlice = createSlice({
         logout: (state) => {
             state.user = null;
             state.token = null;
+
             localStorage.removeItem("token");
+        },
+
+        clearAuthError: (state) => {
+            state.error = null;
         }
     },
 
     extraReducers: (builder) => {
+
         builder
+
+            // REGISTRATION
+
+            .addCase(registerUser.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+
+            .addCase(registerUser.fulfilled, (state) => {
+                state.loading = false;
+                state.error = null;
+            })
+
+            .addCase(registerUser.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload;
+            })
+
+
+            // LOGIN
+
             .addCase(loginUser.pending, (state) => {
                 state.loading = true;
                 state.error = null;
@@ -66,6 +119,6 @@ const authSlice = createSlice({
 });
 
 
-export const { logout } = authSlice.actions;
+export const { logout, clearAuthError } = authSlice.actions;
 
 export default authSlice.reducer;
