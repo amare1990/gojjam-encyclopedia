@@ -1,175 +1,253 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 
 import api from "../api";
 
 
 export default function Keywords() {
-
     const [keywords, setKeywords] = useState([]);
-
     const [word, setWord] = useState("");
     const [definition, setDefinition] = useState("");
     const [category, setCategory] = useState("");
-
+    const [search, setSearch] = useState("");
     const [message, setMessage] = useState("");
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [editingId, setEditingId] = useState(null);
 
+    const user = useSelector(state => state.auth.user);
+    const role = user?.role;
 
-    async function loadKeywords() {
+    // const canEdit = Boolean(user); // or check ownership / role if your backend enforces it
+    const canReview = ["coordinator", "administrator"].includes(role);
 
-        const response = await api.get("/keywords");
+    const loadKeywords = useCallback(async () => {
+        setLoading(true);
+        setError("");
 
-        setKeywords(response.data);
-    }
+        try {
+            const response = await api.get("/keywords", {
+                params: search ? { search } : {},
+            });
 
+            setKeywords(response.data);
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ||
+                "Unable to load keywords."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, [search]);
 
     useEffect(() => {
         loadKeywords();
-    }, []);
-
+    }, [loadKeywords]);
 
     async function submitKeyword(event) {
-
         event.preventDefault();
+        setMessage("");
+        setError("");
 
         try {
-
-            await api.post("/keywords", {
-                word,
-                definition,
-                category
-            });
-
+            const payload = {
+                  word, 
+                  definition,
+                  category: category || null,
+            };
+        if (editingId) {
+            await api.put(`/keywords/${editingId}`, payload);
+            setMessage("Keyword updated successfully.");
+        } else { 
+            await api.post("/keywords", payload);
             setMessage("Keyword submitted successfully.");
+        }
+
+            // setMessage("Keyword submitted successfully.");
 
             setWord("");
             setDefinition("");
             setCategory("");
+            setEditingId(null);
 
-            loadKeywords();
+            await loadKeywords();
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ||
+                "Unable to submit keyword."
+            );
+        }
+    }
+    
+    function startEditing(item) {
+    setEditingId(item._id);
+    setWord(item.word);
+    setDefinition(item.definition);
+    setCategory(item.category || "");
+    setMessage("");
+    setError("");
+}
 
-        } catch (error) {
+    async function decideKeyword(id, decision) {
+        const comment = prompt("Enter a comment (optional):") || "";
 
-            setMessage(
-                error.response?.data?.detail ||
-                "Unable to submit keyword"
+        try {
+            await api.patch(`/keywords/${id}/decision`, {
+                decision,
+                comment,
+            });
+
+            setMessage(`Keyword ${decision} successfully.`);
+            await loadKeywords();
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ||
+                "Unable to process keyword decision."
             );
         }
     }
 
-
-    async function decideKeyword(id, decision) {
-
-        const comment = prompt("Enter a comment (optional):") || "";
-
-        await api.patch(
-            `/keywords/${id}/decision`,
-            {
-                decision,
-                comment
-            }
-        );
-
-        loadKeywords();
-    }
-
-
     return (
         <main style={{ padding: "30px" }}>
-
             <h1>Keyword Collection</h1>
 
+            <h2>Submit a Keyword</h2>
+
             <form onSubmit={submitKeyword}>
+                <div>
+                    <input
+                        placeholder="Gojjam word"
+                        value={word}
+                        onChange={e => setWord(e.target.value)}
+                        required
+                    />
+                </div>
 
-                <input
-                    placeholder="Gojjam word"
-                    value={word}
-                    onChange={e => setWord(e.target.value)}
-                    required
-                />
+                <div>
+                    <textarea
+                        placeholder="Definition"
+                        value={definition}
+                        onChange={e => setDefinition(e.target.value)}
+                        required
+                    />
+                </div>
 
-                <input
-                    placeholder="Definition"
-                    value={definition}
-                    onChange={e => setDefinition(e.target.value)}
-                    required
-                />
-
-                <input
-                    placeholder="Category"
-                    value={category}
-                    onChange={e => setCategory(e.target.value)}
-                />
+                <div>
+                    <input
+                        placeholder="Category"
+                        value={category}
+                        onChange={e => setCategory(e.target.value)}
+                    />
+                </div>
 
                 <button type="submit">
-                    Submit Keyword
+                    {editingId ? "Update Keyword" : "Submit Keyword"}
                 </button>
-
+                
+                {editingId && (
+                   <button
+                       type="button"
+                       onClick={() => {
+                           setEditingId(null);
+                           setWord("");
+                           setDefinition("");
+                           setCategory("");
+                       }}
+                       
+                   >
+                       Cancel
+                   </button>
+                 
+                 )}
+                 
             </form>
 
-            <p>{message}</p>
+            {message && <p>{message}</p>}
+            {error && <p role="alert">{error}</p>}
+
+            <hr />
 
             <h2>Submitted Keywords</h2>
 
-            <table border="1" cellPadding="10">
+            <input
+                placeholder="Search keywords..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+            />
 
-                <thead>
-                    <tr>
-                        <th>Word</th>
-                        <th>Definition</th>
-                        <th>Category</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
+            {loading ? (
+                <p>Loading keywords...</p>
+            ) : (
+                <table border="1" cellPadding="10">
+                    <thead>
+    <tr>
+        <th>Word</th>
+        <th>Definition</th>
+        <th>Category</th>
+        <th>Status</th>
+        <th>Actions</th>
+    </tr>
+</thead>
 
-                <tbody>
+<tbody>
+    {keywords.map(item => (
+        <tr key={item._id}>
+            <td>{item.word}</td>
+            <td>{item.definition}</td>
+            <td>{item.category || "-"}</td>
+            <td>{item.status}</td>
 
-                    {keywords.map(item => (
+            <td>
+                {item.status === "pending" && (
+                    <>
+                        <button
+                            onClick={() => startEditing(item)}
+                        >
+                            Edit
+                        </button>
 
-                        <tr key={item._id}>
+                        {canReview && (
+                            <>
+                                <button
+                                    onClick={() =>
+                                        decideKeyword(item._id, "approved")
+                                    }
+                                >
+                                    Approve
+                                </button>
 
-                            <td>{item.word}</td>
+                                <button
+                                    onClick={() =>
+                                        decideKeyword(item._id, "rejected")
+                                    }
+                                >
+                                    Reject
+                                </button>
+                            </>
+                        )}
+                    </>
+                )}
 
-                            <td>{item.definition}</td>
+                {item.status === "approved" && (
+                    <span>Approved</span>
+                )}
 
-                            <td>{item.category}</td>
+                {item.status === "rejected" && (
+                    <span>Rejected</span>
+                )}
+            </td>
+        </tr>
+    ))}
 
-                            <td>{item.status}</td>
-
-                            <td>
-
-                                {item.status === "pending" && (
-                                    <>
-                                        <button
-                                            onClick={() => decideKeyword(
-                                                item._id,
-                                                "approved"
-                                            )}
-                                        >
-                                            Approve
-                                        </button>
-
-                                        <button
-                                            onClick={() => decideKeyword(
-                                                item._id,
-                                                "rejected"
-                                            )}
-                                        >
-                                            Reject
-                                        </button>
-                                    </>
-                                )}
-
-                            </td>
-
-                        </tr>
-
-                    ))}
-
-                </tbody>
-
-            </table>
-
+    {keywords.length === 0 && (
+        <tr>
+            <td colSpan="5">No keywords found.</td>
+        </tr>
+    )}
+</tbody>
+                </table>
+            )}
         </main>
     );
 }

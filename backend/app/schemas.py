@@ -35,6 +35,12 @@ class KeywordCreate(BaseModel):
     definition: str
     category: str | None = None
     pronunciation: str | None = None
+    
+class KeywordUpdate(BaseModel):
+    word: str = Field(min_length=1)
+    definition: str = Field(min_length=1)
+    category: str | None = None
+    pronunciation: str | None = None
 
 
 class KeywordDecision(BaseModel):
