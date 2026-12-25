@@ -1,5 +1,9 @@
 import { Routes, Route, Navigate } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
+
+import { useEffect } from "react";
+
+import { fetchCurrentUser } from "./features/authSlice";
 
 import Navbar from "./components/Navbar";
 
@@ -11,7 +15,13 @@ import Manuscripts from "./pages/Manuscripts";
 
 
 function ProtectedLayout({ children }) {
-    const token = useSelector(state => state.auth.token);
+    const { token, authChecked } = useSelector(
+        state => state.auth
+    );
+
+    if (token && !authChecked) {
+        return <p>Restoring your session...</p>;
+    }
 
     if (!token) {
         return <Navigate to="/login" replace />;
@@ -27,6 +37,15 @@ function ProtectedLayout({ children }) {
 
 
 export default function App() {
+    const dispatch = useDispatch();
+const token = useSelector(state => state.auth.token);
+
+useEffect(() => {
+    if (token) {
+        dispatch(fetchCurrentUser());
+    }
+}, [dispatch, token]);
+
     return (
         <Routes>
             <Route
