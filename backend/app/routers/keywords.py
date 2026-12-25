@@ -69,6 +69,12 @@ def serialize_keyword(keyword: dict) -> dict:
         "submitted_by": keyword["submitted_by"],
         "created_at": keyword["created_at"].isoformat(),
         "decision_comment": keyword.get("decision_comment"),
+        "decided_by": keyword.get("decided_by"),
+        "decided_at": (
+            keyword["decided_at"].isoformat()
+            if keyword.get("decided_at")
+            else None
+        ),
     }
 
 
@@ -130,7 +136,12 @@ def list_keywords(
 ):
     role = current_user.get("role")
 
-    if role not in {"contributor", "coordinator", "administrator"}:
+    if role not in {
+        "collector",
+        "contributor",
+        "coordinator",
+        "administrator",
+    }:
         raise HTTPException(
             status_code=403,
             detail="You do not have permission to view keywords.",
@@ -139,7 +150,7 @@ def list_keywords(
     query = {}
 
     # Contributors can only see their own submissions.
-    if role == "contributor":
+    if role in {"collector", "contributor"}:
         query["submitted_by"] = str(current_user["_id"])
 
     # Preserve keyword search.

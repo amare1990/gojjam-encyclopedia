@@ -271,6 +271,58 @@ def test_contributor_sees_only_own_keywords(monkeypatch):
     finally:
         app.dependency_overrides.clear()
 
+def test_collector_sees_only_own_keywords(monkeypatch):
+
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    collector_id = ObjectId()
+    another_user_id = ObjectId()
+    now = datetime.now(UTC)
+
+    fake_keywords.records = [
+        {
+            "_id": ObjectId(),
+            "word": "ሰላም",
+            "normalized_word": "ሰላም",
+            "definition": "Peace",
+            "status": "pending",
+            "submitted_by": str(collector_id),
+            "created_at": now,
+        },
+        {
+            "_id": ObjectId(),
+            "word": "ፀሐይ",
+            "normalized_word": "ጸሀይ",
+            "definition": "Sun",
+            "status": "approved",
+            "submitted_by": str(another_user_id),
+            "created_at": now,
+        },
+    ]
+
+    user = {
+        "_id": collector_id,
+        "role": "collector",
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    try:
+        client = TestClient(app)
+        response = client.get("/api/keywords")
+
+        assert response.status_code == 200
+
+        results = response.json()
+
+        assert len(results) == 1
+        assert results[0]["word"] == "ሰላም"
+        assert results[0]["submitted_by"] == str(collector_id)
+
+    finally:
+        app.dependency_overrides.clear()
+
 
 def test_coordinator_sees_all_keywords(monkeypatch):
     _test_reviewer_sees_all_keywords(monkeypatch, "coordinator")
@@ -341,6 +393,147 @@ def test_unsupported_role_cannot_view_keywords(monkeypatch):
         response = client.get("/api/keywords")
 
         assert response.status_code == 403
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_coordinator_can_approve_pending_keyword(monkeypatch):
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    keyword_id = ObjectId()
+    reviewer_id = ObjectId()
+
+    fake_keywords.records = [
+        {
+            "_id": keyword_id,
+            "word": "ሰላም",
+            "normalized_word": "ሰላም",
+            "definition": "Peace",
+            "status": "pending",
+            "submitted_by": str(ObjectId()),
+            "created_at": datetime.now(UTC),
+        }
+    ]
+
+    reviewer = {
+        "_id": reviewer_id,
+        "role": "coordinator",
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: reviewer
+
+    try:
+        client = TestClient(app)
+
+        response = client.patch(
+            f"/api/keywords/{keyword_id}/decision",
+            json={
+                "decision": "approved",
+                "comment": "Accepted for manuscript submission.",
+            },
+        )
+
+        assert response.status_code == 200
+        assert fake_keywords.records[0]["status"] == "approved"
+        assert fake_keywords.records[0]["decided_by"] == str(reviewer_id)
+        assert fake_keywords.records[0]["decision_comment"] == (
+            "Accepted for manuscript submission."
+        )
+        assert "decided_at" in fake_keywords.records[0]
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_administrator_can_reject_pending_keyword(monkeypatch):
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    keyword_id = ObjectId()
+    reviewer_id = ObjectId()
+
+    fake_keywords.records = [
+        {
+            "_id": keyword_id,
+            "word": "ሰላም",
+            "normalized_word": "ሰላም",
+            "definition": "Peace",
+            "status": "pending",
+            "submitted_by": str(ObjectId()),
+            "created_at": datetime.now(UTC),
+        }
+    ]
+
+    reviewer = {
+        "_id": reviewer_id,
+        "role": "administrator",
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: reviewer
+
+    try:
+        client = TestClient(app)
+
+        response = client.patch(
+            f"/api/keywords/{keyword_id}/decision",
+            json={
+                "decision": "rejected",
+                "comment": "Insufficient cultural context.",
+            },
+        )
+
+        assert response.status_code == 200
+        assert fake_keywords.records[0]["status"] == "rejected"
+        assert fake_keywords.records[0]["decided_by"] == str(reviewer_id)
+        assert fake_keywords.records[0]["decision_comment"] == (
+            "Insufficient cultural context."
+        )
+        assert "decided_at" in fake_keywords.records[0]
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_already_decided_keyword_cannot_be_decided_again(monkeypatch):
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    keyword_id = ObjectId()
+
+    fake_keywords.records = [
+        {
+            "_id": keyword_id,
+            "word": "ሰላም",
+            "normalized_word": "ሰላም",
+            "definition": "Peace",
+            "status": "approved",
+            "submitted_by": str(ObjectId()),
+            "created_at": datetime.now(UTC),
+        }
+    ]
+
+    reviewer = {
+        "_id": ObjectId(),
+        "role": "coordinator",
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: reviewer
+
+    try:
+        client = TestClient(app)
+
+        response = client.patch(
+            f"/api/keywords/{keyword_id}/decision",
+            json={
+                "decision": "rejected",
+                "comment": "Changing the decision.",
+            },
+        )
+
+        assert response.status_code == 404
+        assert fake_keywords.records[0]["status"] == "approved"
 
     finally:
         app.dependency_overrides.clear()

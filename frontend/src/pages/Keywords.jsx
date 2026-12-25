@@ -3,7 +3,6 @@ import { useSelector } from "react-redux";
 
 import api from "../api";
 
-
 export default function Keywords() {
     const [keywords, setKeywords] = useState([]);
     const [word, setWord] = useState("");
@@ -21,8 +20,8 @@ export default function Keywords() {
     const canReview = ["coordinator", "administrator"].includes(role);
 
     const canEditKeyword = (item) =>
-    item.status === "pending" &&
-    (canReview || item.submitted_by === user?.id);
+        item.status === "pending" &&
+        (canReview || item.submitted_by === user?.id);
 
     const loadKeywords = useCallback(async () => {
         setLoading(true);
@@ -55,19 +54,18 @@ export default function Keywords() {
 
         try {
             const payload = {
-                  word,
-                  definition,
-                  category: category || null,
+                word,
+                definition,
+                category: category || null,
             };
-        if (editingId) {
-            await api.put(`/keywords/${editingId}`, payload);
-            setMessage("Keyword updated successfully.");
-        } else {
-            await api.post("/keywords", payload);
-            setMessage("Keyword submitted successfully.");
-        }
 
-            // setMessage("Keyword submitted successfully.");
+            if (editingId) {
+                await api.put(`/keywords/${editingId}`, payload);
+                setMessage("Keyword updated successfully.");
+            } else {
+                await api.post("/keywords", payload);
+                setMessage("Keyword submitted successfully.");
+            }
 
             setWord("");
             setDefinition("");
@@ -84,13 +82,13 @@ export default function Keywords() {
     }
 
     function startEditing(item) {
-    setEditingId(item._id);
-    setWord(item.word);
-    setDefinition(item.definition);
-    setCategory(item.category || "");
-    setMessage("");
-    setError("");
-}
+        setEditingId(item._id);
+        setWord(item.word);
+        setDefinition(item.definition);
+        setCategory(item.category || "");
+        setMessage("");
+        setError("");
+    }
 
     async function decideKeyword(id, decision) {
         const comment = prompt("Enter a comment (optional):") || "";
@@ -109,6 +107,16 @@ export default function Keywords() {
                 "Unable to process keyword decision."
             );
         }
+    }
+
+    function formatDecisionDate(date) {
+        if (!date) return "-";
+
+        const parsedDate = new Date(date);
+
+        return Number.isNaN(parsedDate.getTime())
+            ? "-"
+            : parsedDate.toLocaleString();
     }
 
     return (
@@ -149,21 +157,18 @@ export default function Keywords() {
                 </button>
 
                 {editingId && (
-                   <button
-                       type="button"
-                       onClick={() => {
-                           setEditingId(null);
-                           setWord("");
-                           setDefinition("");
-                           setCategory("");
-                       }}
-
-                   >
-                       Cancel
-                   </button>
-
-                 )}
-
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingId(null);
+                            setWord("");
+                            setDefinition("");
+                            setCategory("");
+                        }}
+                    >
+                        Cancel
+                    </button>
+                )}
             </form>
 
             {message && <p>{message}</p>}
@@ -184,67 +189,106 @@ export default function Keywords() {
             ) : (
                 <table border="1" cellPadding="10">
                     <thead>
-    <tr>
-        <th>Word</th>
-        <th>Definition</th>
-        <th>Category</th>
-        <th>Status</th>
-        <th>Actions</th>
-    </tr>
-</thead>
+                        <tr>
+                            <th>Word</th>
+                            <th>Definition</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Decision History</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
 
-<tbody>
-    {keywords.map(item => (
-        <tr key={item._id}>
-            <td>{item.word}</td>
-            <td>{item.definition}</td>
-            <td>{item.category || "-"}</td>
-            <td>{item.status}</td>
+                    <tbody>
+                        {keywords.map(item => (
+                            <tr key={item._id}>
+                                <td>{item.word}</td>
+                                <td>{item.definition}</td>
+                                <td>{item.category || "-"}</td>
+                                <td>{item.status}</td>
 
-           <td>
-    {item.status === "pending" && (
-        <>
-            {canEditKeyword(item) && (
-                <button onClick={() => startEditing(item)}>
-                    Edit
-                </button>
-            )}
+                                <td>
+                                    {item.status !== "pending" ? (
+                                        <>
+                                            <div>
+                                                <strong>Decision:</strong>{" "}
+                                                {item.status}
+                                            </div>
 
-            {canReview && (
-                <>
-                    <button
-                        onClick={() =>
-                            decideKeyword(item._id, "approved")
-                        }
-                    >
-                        Approve
-                    </button>
+                                            <div>
+                                                <strong>Decided at:</strong>{" "}
+                                                {formatDecisionDate(
+                                                    item.decided_at
+                                                )}
+                                            </div>
 
-                    <button
-                        onClick={() =>
-                            decideKeyword(item._id, "rejected")
-                        }
-                    >
-                        Reject
-                    </button>
-                </>
-            )}
-        </>
-    )}
+                                            <div>
+                                                <strong>Reviewer ID:</strong>{" "}
+                                                {item.decided_by || "-"}
+                                            </div>
 
-    {item.status === "approved" && <span>Approved</span>}
+                                            <div>
+                                                <strong>Comment:</strong>{" "}
+                                                {item.decision_comment || "-"}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        "-"
+                                    )}
+                                </td>
 
-    {item.status === "rejected" && <span>Rejected</span>}
-</td>
-        </tr>
-    ))}
+                                <td>
+                                    {item.status === "pending" && (
+                                        <>
+                                            {canEditKeyword(item) && (
+                                                <button
+                                                    onClick={() =>
+                                                        startEditing(item)
+                                                    }
+                                                >
+                                                    Edit
+                                                </button>
+                                            )}
 
-    {keywords.length === 0 && (
-        <tr>
-            <td colSpan="5">No keywords found.</td>
-        </tr>
-    )}
-</tbody>
+                                            {canReview && (
+                                                <>
+                                                    <button
+                                                        onClick={() =>
+                                                            decideKeyword(
+                                                                item._id,
+                                                                "approved"
+                                                            )
+                                                        }
+                                                    >
+                                                        Approve
+                                                    </button>
+
+                                                    <button
+                                                        onClick={() =>
+                                                            decideKeyword(
+                                                                item._id,
+                                                                "rejected"
+                                                            )
+                                                        }
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                </>
+                                            )}
+                                        </>
+                                    )}
+                                </td>
+                            </tr>
+                        ))}
+
+                        {keywords.length === 0 && (
+                            <tr>
+                                <td colSpan="6">
+                                    No keywords found.
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
                 </table>
             )}
         </main>
