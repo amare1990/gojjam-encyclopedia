@@ -18,8 +18,11 @@ export default function Keywords() {
     const user = useSelector(state => state.auth.user);
     const role = user?.role;
 
-    // const canEdit = Boolean(user); // or check ownership / role if your backend enforces it
     const canReview = ["coordinator", "administrator"].includes(role);
+
+    const canEditKeyword = (item) =>
+    item.status === "pending" &&
+    (canReview || item.submitted_by === user?.id);
 
     const loadKeywords = useCallback(async () => {
         setLoading(true);
@@ -52,14 +55,14 @@ export default function Keywords() {
 
         try {
             const payload = {
-                  word, 
+                  word,
                   definition,
                   category: category || null,
             };
         if (editingId) {
             await api.put(`/keywords/${editingId}`, payload);
             setMessage("Keyword updated successfully.");
-        } else { 
+        } else {
             await api.post("/keywords", payload);
             setMessage("Keyword submitted successfully.");
         }
@@ -79,7 +82,7 @@ export default function Keywords() {
             );
         }
     }
-    
+
     function startEditing(item) {
     setEditingId(item._id);
     setWord(item.word);
@@ -144,7 +147,7 @@ export default function Keywords() {
                 <button type="submit">
                     {editingId ? "Update Keyword" : "Submit Keyword"}
                 </button>
-                
+
                 {editingId && (
                    <button
                        type="button"
@@ -154,13 +157,13 @@ export default function Keywords() {
                            setDefinition("");
                            setCategory("");
                        }}
-                       
+
                    >
                        Cancel
                    </button>
-                 
+
                  )}
-                 
+
             </form>
 
             {message && <p>{message}</p>}
@@ -198,45 +201,41 @@ export default function Keywords() {
             <td>{item.category || "-"}</td>
             <td>{item.status}</td>
 
-            <td>
-                {item.status === "pending" && (
-                    <>
-                        <button
-                            onClick={() => startEditing(item)}
-                        >
-                            Edit
-                        </button>
+           <td>
+    {item.status === "pending" && (
+        <>
+            {canEditKeyword(item) && (
+                <button onClick={() => startEditing(item)}>
+                    Edit
+                </button>
+            )}
 
-                        {canReview && (
-                            <>
-                                <button
-                                    onClick={() =>
-                                        decideKeyword(item._id, "approved")
-                                    }
-                                >
-                                    Approve
-                                </button>
+            {canReview && (
+                <>
+                    <button
+                        onClick={() =>
+                            decideKeyword(item._id, "approved")
+                        }
+                    >
+                        Approve
+                    </button>
 
-                                <button
-                                    onClick={() =>
-                                        decideKeyword(item._id, "rejected")
-                                    }
-                                >
-                                    Reject
-                                </button>
-                            </>
-                        )}
-                    </>
-                )}
+                    <button
+                        onClick={() =>
+                            decideKeyword(item._id, "rejected")
+                        }
+                    >
+                        Reject
+                    </button>
+                </>
+            )}
+        </>
+    )}
 
-                {item.status === "approved" && (
-                    <span>Approved</span>
-                )}
+    {item.status === "approved" && <span>Approved</span>}
 
-                {item.status === "rejected" && (
-                    <span>Rejected</span>
-                )}
-            </td>
+    {item.status === "rejected" && <span>Rejected</span>}
+</td>
         </tr>
     ))}
 

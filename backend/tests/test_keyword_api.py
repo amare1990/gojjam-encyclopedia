@@ -1,3 +1,5 @@
+import re
+from datetime import UTC, datetime
 
 from bson import ObjectId
 from fastapi.testclient import TestClient
@@ -5,6 +7,18 @@ from fastapi.testclient import TestClient
 import app.routers.keywords as keywords_router
 from app.main import app
 from app.security import get_current_user
+
+
+class FakeCursor:
+    def __init__(self, records):
+        self.records = records
+
+    def sort(self, field, direction):
+        self.records.sort(
+            key=lambda item: item.get(field),
+            reverse=direction == -1,
+        )
+        return self.records
 
 
 class FakeKeywords:
@@ -28,6 +42,38 @@ class FakeKeywords:
                 return record.copy()
 
         return None
+
+    def find(self, query):
+        matching_records = []
+
+        for record in self.records:
+            matches = True
+
+            for key, value in query.items():
+                if isinstance(value, dict) and "$regex" in value:
+                    pattern = value["$regex"]
+                    flags = (
+                        re.IGNORECASE
+                        if value.get("$options") == "i"
+                        else 0
+                    )
+
+                    if not re.search(
+                        pattern,
+                        record.get(key, ""),
+                        flags,
+                    ):
+                        matches = False
+                        break
+
+                elif record.get(key) != value:
+                    matches = False
+                    break
+
+            if matches:
+                matching_records.append(record.copy())
+
+        return FakeCursor(matching_records)
 
     def insert_one(self, document):
         record = document.copy()
@@ -172,3 +218,129 @@ def test_a_and_aa_are_distinct_keywords(monkeypatch):
 
     assert first_response.status_code == 201
     assert second_response.status_code == 201
+
+def test_contributor_sees_only_own_keywords(monkeypatch):
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    contributor_id = ObjectId()
+    another_user_id = ObjectId()
+
+    now = datetime.now(UTC)
+
+    fake_keywords.records = [
+        {
+            "_id": ObjectId(),
+            "word": "ሰላም",
+            "normalized_word": "ሰላም",
+            "definition": "Peace",
+            "status": "pending",
+            "submitted_by": str(contributor_id),
+            "created_at": now,
+        },
+        {
+            "_id": ObjectId(),
+            "word": "ፀሐይ",
+            "normalized_word": "ጸሀይ",
+            "definition": "Sun",
+            "status": "approved",
+            "submitted_by": str(another_user_id),
+            "created_at": now,
+        },
+    ]
+
+    user = {
+        "_id": contributor_id,
+        "role": "contributor",
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    try:
+        client = TestClient(app)
+        response = client.get("/api/keywords")
+
+        assert response.status_code == 200
+
+        results = response.json()
+
+        assert len(results) == 1
+        assert results[0]["word"] == "ሰላም"
+        assert results[0]["submitted_by"] == str(contributor_id)
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_coordinator_sees_all_keywords(monkeypatch):
+    _test_reviewer_sees_all_keywords(monkeypatch, "coordinator")
+
+
+def test_administrator_sees_all_keywords(monkeypatch):
+    _test_reviewer_sees_all_keywords(monkeypatch, "administrator")
+
+
+def _test_reviewer_sees_all_keywords(monkeypatch, role):
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    now = datetime.now(UTC)
+
+    fake_keywords.records = [
+        {
+            "_id": ObjectId(),
+            "word": "ሰላም",
+            "normalized_word": "ሰላም",
+            "definition": "Peace",
+            "status": "pending",
+            "submitted_by": str(ObjectId()),
+            "created_at": now,
+        },
+        {
+            "_id": ObjectId(),
+            "word": "ፀሐይ",
+            "normalized_word": "ጸሀይ",
+            "definition": "Sun",
+            "status": "approved",
+            "submitted_by": str(ObjectId()),
+            "created_at": now,
+        },
+    ]
+
+    user = {
+        "_id": ObjectId(),
+        "role": role,
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    try:
+        client = TestClient(app)
+        response = client.get("/api/keywords")
+
+        assert response.status_code == 200
+        assert len(response.json()) == 2
+
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_unsupported_role_cannot_view_keywords(monkeypatch):
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    user = {
+        "_id": ObjectId(),
+        "role": "unknown",
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    try:
+        client = TestClient(app)
+        response = client.get("/api/keywords")
+
+        assert response.status_code == 403
+
+    finally:
+        app.dependency_overrides.clear()

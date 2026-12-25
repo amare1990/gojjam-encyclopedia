@@ -128,14 +128,28 @@ def list_keywords(
     search: str | None = Query(default=None),
     keyword_status: str | None = Query(default=None, alias="status"),
 ):
+    role = current_user.get("role")
+
+    if role not in {"contributor", "coordinator", "administrator"}:
+        raise HTTPException(
+            status_code=403,
+            detail="You do not have permission to view keywords.",
+        )
+
     query = {}
 
+    # Contributors can only see their own submissions.
+    if role == "contributor":
+        query["submitted_by"] = str(current_user["_id"])
+
+    # Preserve keyword search.
     if search:
         query["word"] = {
             "$regex": re.escape(search.strip()),
             "$options": "i",
         }
 
+    # Preserve status filtering.
     if keyword_status:
         allowed_statuses = {"pending", "approved", "rejected"}
 
@@ -150,7 +164,8 @@ def list_keywords(
     results = keywords.find(query).sort("created_at", -1)
 
     return [serialize_keyword(item) for item in results]
-    
+
+
 @router.put("/{keyword_id}")
 def update_keyword(
     keyword_id: str,
