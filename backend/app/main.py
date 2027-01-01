@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pymongo.errors import PyMongoError
 
+from app.config import settings
 from app.database import client, create_indexes
 from app.routers import reservations
 from app.routers.auth import router as auth_router
@@ -31,14 +33,9 @@ app = FastAPI(
 )
 
 
-origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -58,6 +55,25 @@ async def root():
     return {"message": "Welcome to the Encyclopedia of Gojjam API", "status": "running"}
 
 
+@app.get("/health/live")
+async def liveness_check():
+    """Check whether the application process is running."""
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
 @app.get("/health")
-async def health_check():
-    return {"status": "healthy"}
+async def readiness_check():
+    """Check whether the application can communicate with MongoDB."""
+    try:
+        client.admin.command("ping")
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable",
+        ) from exc
+
+    return {
+        "status": "ready",
+        "database": "connected",
+    }

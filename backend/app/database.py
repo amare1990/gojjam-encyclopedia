@@ -3,7 +3,13 @@ from pymongo import MongoClient
 
 from app.config import settings
 
-client = MongoClient(settings.MONGODB_URL)
+client = MongoClient(
+    settings.MONGODB_URL,
+    connectTimeoutMS=settings.MONGODB_CONNECT_TIMEOUT_MS,
+    serverSelectionTimeoutMS=settings.MONGODB_SERVER_SELECTION_TIMEOUT_MS,
+    maxPoolSize=settings.MONGODB_MAX_POOL_SIZE,
+    minPoolSize=settings.MONGODB_MIN_POOL_SIZE,
+)
 
 db = client[settings.DATABASE_NAME]
 
