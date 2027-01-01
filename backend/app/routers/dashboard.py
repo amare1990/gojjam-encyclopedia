@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends
 from app.database import keywords, manuscripts, reviews, volumes
 from app.security import get_current_user
 
-
 router = APIRouter(
     prefix="/api/dashboard",
     tags=["Dashboard"],

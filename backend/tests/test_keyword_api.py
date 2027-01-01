@@ -117,7 +117,7 @@ def test_keyword_creation_preserves_original_spelling(monkeypatch):
 
     user = {
         "_id": ObjectId(),
-        "role": "contributor",
+        "role": "keyword_collector",
     }
 
     app.dependency_overrides[get_current_user] = lambda: user
@@ -151,7 +151,7 @@ def test_equivalent_spelling_is_rejected(monkeypatch):
 
     user = {
         "_id": ObjectId(),
-        "role": "contributor",
+        "role": "keyword_collector",
     }
 
     app.dependency_overrides[get_current_user] = lambda: user
@@ -191,7 +191,7 @@ def test_a_and_aa_are_distinct_keywords(monkeypatch):
 
     user = {
         "_id": ObjectId(),
-        "role": "contributor",
+        "role": "keyword_collector",
     }
 
     app.dependency_overrides[get_current_user] = lambda: user
@@ -219,7 +219,7 @@ def test_a_and_aa_are_distinct_keywords(monkeypatch):
     assert first_response.status_code == 201
     assert second_response.status_code == 201
 
-def test_contributor_sees_only_own_keywords(monkeypatch):
+def test_keyword_collector_sees_only_own_keywords(monkeypatch):
     fake_keywords = FakeKeywords()
     monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
 
@@ -251,7 +251,7 @@ def test_contributor_sees_only_own_keywords(monkeypatch):
 
     user = {
         "_id": contributor_id,
-        "role": "contributor",
+        "role": "keyword_collector",
     }
 
     app.dependency_overrides[get_current_user] = lambda: user
@@ -325,14 +325,31 @@ def test_collector_sees_only_own_keywords(monkeypatch):
 
 
 def test_coordinator_sees_all_keywords(monkeypatch):
-    _test_reviewer_sees_all_keywords(monkeypatch, "coordinator")
+    _test_coordinator_sees_all_keywords(monkeypatch, "keyword_collection_coordinator")
 
 
-def test_administrator_sees_all_keywords(monkeypatch):
-    _test_reviewer_sees_all_keywords(monkeypatch, "administrator")
+def test_administrator_cannot_view_all_keywords(monkeypatch):
+    fake_keywords = FakeKeywords()
+    monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
+
+    user = {
+        "_id": ObjectId(),
+        "role": "administrator",
+    }
+
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    try:
+        client = TestClient(app)
+        response = client.get("/api/keywords")
+
+        assert response.status_code == 403
+
+    finally:
+        app.dependency_overrides.clear()
 
 
-def _test_reviewer_sees_all_keywords(monkeypatch, role):
+def _test_coordinator_sees_all_keywords(monkeypatch, role):
     fake_keywords = FakeKeywords()
     monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
 
@@ -419,7 +436,7 @@ def test_coordinator_can_approve_pending_keyword(monkeypatch):
 
     reviewer = {
         "_id": reviewer_id,
-        "role": "coordinator",
+        "role": "keyword_collection_coordinator",
     }
 
     app.dependency_overrides[get_current_user] = lambda: reviewer
@@ -447,12 +464,11 @@ def test_coordinator_can_approve_pending_keyword(monkeypatch):
         app.dependency_overrides.clear()
 
 
-def test_administrator_can_reject_pending_keyword(monkeypatch):
+def test_administrator_cannot_reject_pending_keyword(monkeypatch):
     fake_keywords = FakeKeywords()
     monkeypatch.setattr(keywords_router, "keywords", fake_keywords)
 
     keyword_id = ObjectId()
-    reviewer_id = ObjectId()
 
     fake_keywords.records = [
         {
@@ -466,12 +482,12 @@ def test_administrator_can_reject_pending_keyword(monkeypatch):
         }
     ]
 
-    reviewer = {
-        "_id": reviewer_id,
+    administrator = {
+        "_id": ObjectId(),
         "role": "administrator",
     }
 
-    app.dependency_overrides[get_current_user] = lambda: reviewer
+    app.dependency_overrides[get_current_user] = lambda: administrator
 
     try:
         client = TestClient(app)
@@ -484,13 +500,8 @@ def test_administrator_can_reject_pending_keyword(monkeypatch):
             },
         )
 
-        assert response.status_code == 200
-        assert fake_keywords.records[0]["status"] == "rejected"
-        assert fake_keywords.records[0]["decided_by"] == str(reviewer_id)
-        assert fake_keywords.records[0]["decision_comment"] == (
-            "Insufficient cultural context."
-        )
-        assert "decided_at" in fake_keywords.records[0]
+        assert response.status_code == 403
+        assert fake_keywords.records[0]["status"] == "pending"
 
     finally:
         app.dependency_overrides.clear()
@@ -516,7 +527,7 @@ def test_already_decided_keyword_cannot_be_decided_again(monkeypatch):
 
     reviewer = {
         "_id": ObjectId(),
-        "role": "coordinator",
+        "role": "keyword_collection_coordinator",
     }
 
     app.dependency_overrides[get_current_user] = lambda: reviewer

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pymongo.errors import DuplicateKeyError
 
 from app.database import keywords
+from app.roles import KEYWORD_COLLECTION_COORDINATOR, KEYWORD_COLLECTOR
 from app.schemas import KeywordCreate, KeywordDecision, KeywordUpdate
 from app.security import get_current_user, require_roles
 
@@ -81,7 +82,10 @@ def serialize_keyword(keyword: dict) -> dict:
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_keyword(
     keyword_data: KeywordCreate,
-    current_user: Annotated[dict, Depends(get_current_user)],
+    current_user: Annotated[
+        dict,
+        Depends(require_roles(KEYWORD_COLLECTOR, "collector")),
+    ],
 ):
     word = keyword_data.word.strip()
     definition = keyword_data.definition.strip()
@@ -137,10 +141,9 @@ def list_keywords(
     role = current_user.get("role")
 
     if role not in {
-        "collector",
-        "contributor",
-        "coordinator",
-        "administrator",
+        KEYWORD_COLLECTOR,
+        "collector",  # Temporary compatibility for existing accounts.
+        KEYWORD_COLLECTION_COORDINATOR,
     }:
         raise HTTPException(
             status_code=403,
@@ -149,8 +152,8 @@ def list_keywords(
 
     query = {}
 
-    # Contributors can only see their own submissions.
-    if role in {"collector", "contributor"}:
+    # Keyword collectors can only see their own submissions.
+    if role in {KEYWORD_COLLECTOR, "collector"}:
         query["submitted_by"] = str(current_user["_id"])
 
     # Preserve keyword search.
@@ -202,12 +205,14 @@ def update_keyword(
             detail="Pending keyword not found.",
         )
 
-    is_owner = keyword["submitted_by"] == str(current_user["_id"])
+    role = current_user.get("role")
 
-    is_reviewer = current_user["role"] in {
-        "coordinator",
-        "administrator",
-    }
+    is_owner = (
+        role in {KEYWORD_COLLECTOR, "collector"}
+        and keyword["submitted_by"] == str(current_user["_id"])
+    )
+
+    is_reviewer = role == KEYWORD_COLLECTION_COORDINATOR
 
     if not is_owner and not is_reviewer:
         raise HTTPException(
@@ -269,7 +274,7 @@ def decide_keyword(
     decision_data: KeywordDecision,
     current_user: Annotated[
         dict,
-        Depends(require_roles("coordinator", "administrator")),
+        Depends(require_roles(KEYWORD_COLLECTION_COORDINATOR)),
     ],
 ):
     if not ObjectId.is_valid(keyword_id):

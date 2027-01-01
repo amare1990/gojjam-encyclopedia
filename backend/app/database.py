@@ -45,5 +45,10 @@ def create_indexes():
     manuscripts.create_index("author_id")
 
     reviews.create_index("manuscript_id")
-
     notifications.create_index("user_id")
+    reservations.create_index(
+        "keyword_id",
+        unique=True,
+        partialFilterExpression={"status": "active"},
+        name="unique_active_keyword_reservation",
+    )

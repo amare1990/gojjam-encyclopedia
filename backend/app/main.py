@@ -4,9 +4,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import client, create_indexes
+from app.routers import reservations
 from app.routers.auth import router as auth_router
 from app.routers.dashboard import router as dashboard_router
 from app.routers.keywords import router as keywords_router
+from app.routers.manuscripts import router as manuscripts_router
+from app.routers.profile_picture import router as profile_picture_router
 
 
 @asynccontextmanager
@@ -45,6 +48,9 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(dashboard_router)
 app.include_router(keywords_router)
+app.include_router(manuscripts_router)
+app.include_router(reservations.router)
+app.include_router(profile_picture_router)
 
 
 @app.get("/")

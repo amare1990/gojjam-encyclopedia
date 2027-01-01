@@ -17,7 +17,8 @@ export default function Keywords() {
     const user = useSelector(state => state.auth.user);
     const role = user?.role;
 
-    const canReview = ["coordinator", "administrator"].includes(role);
+    const canReview = role === "keyword_collection_coordinator";
+    const canSubmitKeyword = role === "keyword_collector";
 
     const canEditKeyword = (item) =>
         item.status === "pending" &&
@@ -123,53 +124,57 @@ export default function Keywords() {
         <main style={{ padding: "30px" }}>
             <h1>Keyword Collection</h1>
 
-            <h2>Submit a Keyword</h2>
+            {canSubmitKeyword && (
+    <>
+        <h2>Submit a Keyword</h2>
 
-            <form onSubmit={submitKeyword}>
-                <div>
-                    <input
-                        placeholder="Gojjam word"
-                        value={word}
-                        onChange={e => setWord(e.target.value)}
-                        required
-                    />
-                </div>
+        <form onSubmit={submitKeyword}>
+            <div>
+                <input
+                    placeholder="Gojjam word"
+                    value={word}
+                    onChange={e => setWord(e.target.value)}
+                    required
+                />
+            </div>
 
-                <div>
-                    <textarea
-                        placeholder="Definition"
-                        value={definition}
-                        onChange={e => setDefinition(e.target.value)}
-                        required
-                    />
-                </div>
+            <div>
+                <textarea
+                    placeholder="Definition"
+                    value={definition}
+                    onChange={e => setDefinition(e.target.value)}
+                    required
+                />
+            </div>
 
-                <div>
-                    <input
-                        placeholder="Category"
-                        value={category}
-                        onChange={e => setCategory(e.target.value)}
-                    />
-                </div>
+            <div>
+                <input
+                    placeholder="Category"
+                    value={category}
+                    onChange={e => setCategory(e.target.value)}
+                />
+            </div>
 
-                <button type="submit">
-                    {editingId ? "Update Keyword" : "Submit Keyword"}
+            <button type="submit">
+                {editingId ? "Update Keyword" : "Submit Keyword"}
+            </button>
+
+            {editingId && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        setEditingId(null);
+                        setWord("");
+                        setDefinition("");
+                        setCategory("");
+                    }}
+                >
+                    Cancel
                 </button>
-
-                {editingId && (
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setEditingId(null);
-                            setWord("");
-                            setDefinition("");
-                            setCategory("");
-                        }}
-                    >
-                        Cancel
-                    </button>
-                )}
-            </form>
+            )}
+        </form>
+    </>
+)}
 
             {message && <p>{message}</p>}
             {error && <p role="alert">{error}</p>}
