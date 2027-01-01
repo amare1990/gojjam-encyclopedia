@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -6,6 +8,19 @@ class UserRegister(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     affiliation: str | None = Field(default=None, max_length=200)
+
+
+class UserProfileUpdate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    affiliation: str | None = Field(default=None, max_length=200)
+
+    model_config = ConfigDict(extra="forbid")
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class UserResponse(BaseModel):
@@ -35,7 +50,7 @@ class KeywordCreate(BaseModel):
     definition: str
     category: str | None = None
     pronunciation: str | None = None
-    
+
 class KeywordUpdate(BaseModel):
     word: str = Field(min_length=1)
     definition: str = Field(min_length=1)
@@ -49,15 +64,15 @@ class KeywordDecision(BaseModel):
 
 
 class ManuscriptCreate(BaseModel):
-    keyword_id: str
-    title: str
-    abstract: str
-    content: str
+    keyword_id: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=250)
+    abstract: str = Field(min_length=1)
+    content: str = Field(min_length=1)
 
 
 class ReviewCreate(BaseModel):
-    recommendation: str
-    comments: str
+    recommendation: Literal["pass", "revise", "reject"]
+    comments: str = Field(min_length=1, max_length=10000)
 
 
 class EditorialAssignment(BaseModel):
